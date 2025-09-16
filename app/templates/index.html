@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block title %}Home - BeautyBooking{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="jumbotron bg-light p-5 rounded mb-4">
+            <h1 class="display-4">Welcome to BeautyBooking</h1>
+            <p class="lead">Book your beauty appointments online with ease. Choose from our wide range of services and experienced staff.</p>
+            {% if not current_user.is_authenticated %}
+                <a class="btn btn-primary btn-lg" href="{{ url_for('auth.login') }}">Get Started</a>
+            {% else %}
+                <a class="btn btn-primary btn-lg" href="{{ url_for('main.services') }}">Book Appointment</a>
+            {% endif %}
+        </div>
+
+        <h2 class="mb-4">Our Services</h2>
+        {% for category, services in services_by_category.items() %}
+            <div class="mb-4">
+                <h3 class="text-primary">{{ category }}</h3>
+                <div class="row">
+                    {% for service in services[:3] %}  <!-- Show max 3 services per category on home page -->
+                        <div class="col-md-4 mb-3">
+                            <div class="card service-card h-100">
+                                <div class="card-body">
+                                    <h5 class="card-title">{{ service.service_name }}</h5>
+                                    <p class="card-text text-muted small">{{ service.description[:100] }}...</p>
+                                    <p class="card-text">
+                                        <strong>${{ "%.2f"|format(service.price) }}</strong> - {{ service.duration_minutes }} min
+                                    </p>
+                                    {% if current_user.is_authenticated %}
+                                        <a href="{{ url_for('main.book_appointment', service_id=service.service_id) }}" class="btn btn-primary btn-sm">Book Now</a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+        
+        <div class="text-center mt-4">
+            <a href="{{ url_for('main.services') }}" class="btn btn-outline-primary">View All Services</a>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h4><i class="fas fa-clock me-2"></i>Business Hours</h4>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li><strong>Monday - Friday:</strong> 9:00 AM - 5:00 PM</li>
+                    <li><strong>Saturday:</strong> 9:00 AM - 3:00 PM</li>
+                    <li><strong>Sunday:</strong> Closed</li>
+                </ul>
+            </div>
+        </div>
+        
+        <div class="card mt-3">
+            <div class="card-header">
+                <h4><i class="fas fa-phone me-2"></i>Contact Info</h4>
+            </div>
+            <div class="card-body">
+                <p><strong>Phone:</strong> (555) 123-4567</p>
+                <p><strong>Email:</strong> info@beautybooking.com</p>
+                <p><strong>Address:</strong> 123 Beauty St, City, State 12345</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

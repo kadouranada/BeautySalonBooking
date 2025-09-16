@@ -1,0 +1,206 @@
+{% extends "base.html" %}
+
+{% block title %}Book {{ service.service_name }} - BeautyBooking{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <h1>Book Appointment</h1>
+
+        <div class="card mb-4">
+            <div class="card-header">
+                <h3>{{ service.service_name }}</h3>
+            </div>
+            <div class="card-body">
+                <p>{{ service.description }}</p>
+                <p><strong>Duration:</strong> {{ service.duration_minutes }} minutes</p>
+                <p><strong>Price:</strong> ${{ "%.2f"|format(service.price) }}</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h4>Select Date & Time</h4>
+            </div>
+            <div class="card-body">
+                <form id="bookingForm">
+                    <div class="mb-3">
+                        <label for="appointmentDate" class="form-label">Date</label>
+                        <input type="date" class="form-control" id="appointmentDate" required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="timeSlots" class="form-label">Available Time Slots</label>
+                        <div id="timeSlots">
+                            <p class="text-muted">Select a date to see available time slots</p>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">Notes (Optional)</label>
+                        <textarea class="form-control" id="notes" rows="3"
+                            placeholder="Any special requests or notes"></textarea>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="bookButton" disabled>Book Appointment</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card">
+            <div class="card-header">
+                <h4>Booking Summary</h4>
+            </div>
+            <div class="card-body">
+                <p><strong>Service:</strong> {{ service.service_name }}</p>
+                <p><strong>Duration:</strong> {{ service.duration_minutes }} minutes</p>
+                <p><strong>Price:</strong> ${{ "%.2f"|format(service.price) }}</p>
+                <p><strong>Customer:</strong> {{ current_user.full_name }}</p>
+                <hr>
+                <div id="selectedSlot">
+                    <p class="text-muted">Select a time slot to complete booking</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+document.addEventListener('DOMContentLoaded', function() {
+    const dateInput = document.getElementById('appointmentDate');
+    const timeSlotsDiv = document.getElementById('timeSlots');
+    const selectedSlotDiv = document.getElementById('selectedSlot');
+    const bookButton = document.getElementById('bookButton');
+
+    // Editor-safe constants from Jinja
+    const SERVICE_ID = parseInt("{{ service.service_id }}", 10);
+    const SERVICE_PRICE = parseFloat("{{ service.price }}");
+    const SERVICE_DURATION = parseInt("{{ service.duration_minutes }}", 10); // in minutes
+
+    // Set minimum date to today
+    const today = new Date().toISOString().split('T')[0];
+    dateInput.min = today;
+
+    let selectedSlot = null;
+
+    dateInput.addEventListener('change', function () {
+        const selectedDate = this.value;
+        if (selectedDate) {
+            loadAvailableSlots(selectedDate);
+        }
+    });
+
+    function loadAvailableSlots(date) {
+        timeSlotsDiv.innerHTML = '<p class="text-muted">Loading available slots...</p>';
+
+        fetch(`/api/available-slots?service_id=${SERVICE_ID}&date=${date}`)
+            .then(response => response.json())
+            .then(data => {
+                if (data.error) {
+                    timeSlotsDiv.innerHTML = '<p class="text-danger">' + data.error + '</p>';
+                    return;
+                }
+
+                if (data.slots.length === 0) {
+                    timeSlotsDiv.innerHTML = '<p class="text-muted">No available slots for this date</p>';
+                    return;
+                }
+
+                let slotsHtml = '<div class="row">';
+                data.slots.forEach(slot => {
+                    slotsHtml += `<div class="col-md-6 mb-2">
+                        <button type="button" class="btn btn-outline-primary w-100 time-slot-btn"
+                            data-staff-id="${slot.staff_id}"
+                            data-staff-name="${slot.staff_name}"
+                            data-start-time="${slot.start_time}">
+                            ${slot.start_time} - ${slot.staff_name}
+                        </button>
+                    </div>`;
+                });
+                slotsHtml += '</div>';
+                timeSlotsDiv.innerHTML = slotsHtml;
+
+                document.querySelectorAll('.time-slot-btn').forEach(btn => {
+                    btn.addEventListener('click', function () {
+                        document.querySelectorAll('.time-slot-btn').forEach(b => b.classList.remove('active'));
+                        this.classList.add('active');
+
+                        selectedSlot = {
+                            staffId: this.dataset.staffId,
+                            staffName: this.dataset.staffName,
+                            startTime: this.dataset.startTime,
+                            date: date
+                        };
+                        updateSelectedSlot();
+                    });
+                });
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                timeSlotsDiv.innerHTML = '<p class="text-danger">Error loading slots</p>';
+            });
+    }
+
+    function updateSelectedSlot() {
+        if (selectedSlot) {
+            selectedSlotDiv.innerHTML = `<p><strong>Date:</strong> ${selectedSlot.date}</p>
+                                         <p><strong>Time:</strong> ${selectedSlot.startTime}</p>
+                                         <p><strong>Staff:</strong> ${selectedSlot.staffName}</p>`;
+            bookButton.disabled = false;
+        } else {
+            selectedSlotDiv.innerHTML = '<p class="text-muted">Select a time slot to complete booking</p>';
+            bookButton.disabled = true;
+        }
+    }
+
+    // Handle form submission
+    document.getElementById('bookingForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+
+        if (!selectedSlot) {
+            alert('Please select a time slot');
+            return;
+        }
+
+        // Calculate end_time
+        const [hour, minute] = selectedSlot.startTime.split(':').map(Number);
+        const startDateTime = new Date(`${selectedSlot.date}T${selectedSlot.startTime}`);
+        const endDateTime = new Date(startDateTime.getTime() + SERVICE_DURATION * 60000);
+        const endTimeStr = endDateTime.toTimeString().split(' ')[0].slice(0,5); // HH:MM
+
+        const payload = {
+            staff_id: selectedSlot.staffId,
+            service_id: SERVICE_ID,
+            date: selectedSlot.date,
+            start_time: selectedSlot.startTime,
+            end_time: endTimeStr,
+            total_price: SERVICE_PRICE,
+            notes: document.getElementById('notes').value
+        };
+
+        fetch('/api/book', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                alert('Appointment booked!');
+                window.location.href = '/my-appointments';
+            } else {
+                alert('Error: ' + data.error);
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            alert('Unexpected error booking appointment');
+        });
+    });
+});
+</script>
+{% endblock %}

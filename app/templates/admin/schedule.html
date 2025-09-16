@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+
+{% block title %}My Schedule - BeautyBooking{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">My Schedule - {{ date.strftime('%Y-%m-%d') }}</h1>
+
+<div class="card">
+    <div class="card-header">
+        <h3><i class="fas fa-calendar-day me-2"></i>Today's Appointments</h3>
+    </div>
+    <div class="card-body">
+        {% if schedule %}
+            <div class="table-responsive">
+                <table class="table table-striped">
+                    <thead>
+                        <tr>
+                            <th>Time</th>
+                            <th>Customer</th>
+                            <th>Phone</th>
+                            <th>Service</th>
+                            <th>Duration</th>
+                            <th>Price</th>
+                            <th>Status</th>
+                            <th>Notes</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for appointment in schedule %}
+                            <tr>
+                                <td>{{ appointment.start_time }} - {{ appointment.end_time }}</td>
+                                <td>{{ appointment.customer_name }}</td>
+                                <td>{{ appointment.customer_phone or 'N/A' }}</td>
+                                <td>{{ appointment.service_name }}</td>
+                                <td>{{ appointment.duration_minutes }} min</td>
+                                <td>${{ "%.2f"|format(appointment.total_price) }}</td>
+                                <td>
+                                    <span class="badge bg-{{ 'warning' if appointment.status == 'pending' else 'success' }}">
+                                        {{ appointment.status.title() }}
+                                    </span>
+                                </td>
+                                <td>{{ appointment.notes or 'None' }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="text-muted">No appointments scheduled for today.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

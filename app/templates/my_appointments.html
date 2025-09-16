@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+
+{% block title %}My Appointments - BeautyBooking{% endblock %}
+
+{% block content %}
+<h1 class="mb-4">My Appointments</h1>
+
+<div class="row">
+    <div class="col-lg-8">
+        <!-- Upcoming Appointments -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h3><i class="fas fa-calendar-alt me-2"></i>Upcoming Appointments</h3>
+            </div>
+            <div class="card-body">
+                {% if upcoming %}
+                    <div class="table-responsive">
+                        <table class="table table-striped">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Time</th>
+                                    <th>Service</th>
+                                    <th>Staff</th>
+                                    <th>Status</th>
+                                    <th>Price</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for appointment in upcoming %}
+                                    <tr>
+                                        <td>{{ appointment.appointment_date.strftime('%Y-%m-%d') }}</td>
+                                        <td>{{ appointment.start_time }}</td>
+                                        <td>{{ appointment.service_name }}</td>
+                                        <td>{{ appointment.staff_name }}</td>
+                                        <td>
+                                            <span class="badge bg-{{ 'warning' if appointment.status == 'pending' else 'success' }}">
+                                                {{ appointment.status.title() }}
+                                            </span>
+                                        </td>
+                                        <td>${{ "%.2f"|format(appointment.total_price or 0) }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                {% else %}
+                    <p class="text-muted">No upcoming appointments. <a href="{{ url_for('main.services') }}">Book one now!</a></p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <!-- Customer Summary -->
+        {% if history %}
+            <div class="card">
+                <div class="card-header">
+                    <h4><i class="fas fa-chart-bar me-2"></i>Your Statistics</h4>
+                </div>
+                <div class="card-body">
+                    <p><strong>Total Appointments:</strong> {{ history.total_appointments or 0 }}</p>
+                    <p><strong>Completed:</strong> {{ history.completed_appointments or 0 }}</p>
+                    <p><strong>Cancelled:</strong> {{ history.cancelled_appointments or 0 }}</p>
+                    <p><strong>No-shows:</strong> {{ history.no_show_count or 0 }}</p>
+                    <hr>
+                    <p><strong>Total Spent:</strong> ${{ "%.2f"|format(history.total_revenue or 0) }}</p>
+                    <p><strong>Average per Visit:</strong> ${{ "%.2f"|format(history.avg_appointment_value or 0) }}</p>
+                    <p><strong>Last Visit:</strong> {{ history.last_appointment_date or 'N/A' }}</p>
+                    <hr>
+                    <p><strong>Services Used:</strong></p>
+                    <small class="text-muted">{{ history.services_used or 'None' }}</small>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
